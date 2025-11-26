@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Отладка логов пайплайна</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+</head>
+
+<body>
+    <header class="top-panel">
+        <div class="top-panel-title">Панель управления</div>
+        <button id="theme-toggle" title="Переключить тему">🌙</button>
+    </header>
+
+    <div class="container">
+        <!-- Левая панель: Версии контекста -->
+        <aside class="versions-panel" id="versions-panel">
+            <h2>Версии контекста</h2>
+            <div class="versions-list" id="versions-list">
+                <!-- Загружается через HTMX -->
+            </div>
+        </aside>
+
+        <!-- Средняя панель: Граф -->
+        <main class="graph-panel" id="graph-panel">
+            <h2>Граф пути</h2>
+            <div class="graph-container" id="graph-container">
+                <!-- Граф будет загружаться через HTMX -->
+                <p class="placeholder">Выберите версию контекста для отображения графа</p>
+            </div>
+        </main>
+
+        <div class="splitter" id="splitter"></div>
+
+        <!-- Правая панель: Содержимое контекста с вкладками -->
+        <section class="context-panel" id="context-panel">
+            <div class="tabs">
+                <button class="tab-button active" data-tab="context" type="button">Содержимое контекста</button>
+                <button class="tab-button" data-tab="log" type="button">Лог</button>
+            </div>
+            <div class="tab-content" id="tab-context">
+                <div class="context-container" id="context-container">
+                    <p class="placeholder">Выберите группу в графе для просмотра контекста</p>
+                </div>
+            </div>
+            <div class="tab-content" id="tab-log" style="display:none;">
+                <textarea readonly id="log-textarea" class="log-textarea" spellcheck="false"></textarea>
+            </div>
+        </section>
+
+    <script>
+        // Existing DOMContentLoaded code ...
+        document.addEventListener('DOMContentLoaded', function () {
+            const logTextarea = document.getElementById('log-textarea');
+            const lineNumbersDiv = document.getElementById('line-numbers');
+
+            function loadLog() {
+                fetch('/api/log')
+                    .then(resp => resp.text())
+                    .then(data => {
+                        const lines = data.split('\n');
+                        logTextarea.value = data;
+
+                        const lineNumbers = lines.map((_, idx) => (idx + 1));
+                        lineNumbersDiv.innerText = lineNumbers.join('\n');
+                    });
+            }
+
+            // Tab switching with log loading
+            const tabButtons = document.querySelectorAll('.context-panel .tab-button');
+            const tabContents = document.querySelectorAll('.context-panel .tab-content');
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const target = button.getAttribute('data-tab');
+
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    tabContents.forEach(content => {
+                        if (content.id === 'tab-' + target) {
+                            content.style.display = 'block';
+
+                            if (target === 'log') {
+                                loadLog();
+                            }
+                        } else {
+                            content.style.display = 'none';
+                        }
+                    });
+                });
+            });
+
+            // Scroll sync between textarea and line numbers
+            logTextarea.addEventListener('scroll', () => {
+                lineNumbersDiv.scrollTop = logTextarea.scrollTop;
+            });
+        });
+    </script>
+    </div>
+
+    <script>
+        // Загружаем список версий при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function () {
+            fetch('/api/versions')
+                .then(response => response.json())
+                .then(versions => {
+                    const versionsList = document.getElementById('versions-list');
+                    versionsList.innerHTML = '';
+                    versions.forEach(version => {
+                        const button = document.createElement('button');
+                        button.className = 'version-button';
+                        button.textContent = version.name;
+                        button.setAttribute('data-version-id', version.id);
+                        button.onclick = function () {
+                            // Убираем активный класс со всех кнопок
+                            document.querySelectorAll('.version-button').forEach(btn => {
+                                btn.classList.remove('active');
+                            });
+                            // Добавляем активный класс к текущей кнопке
+                            button.classList.add('active');
+
+                            // Загружаем граф
+                            loadGraph(version.id);
+                        };
+                        versionsList.appendChild(button);
+                    });
+                });
+
+            // Theme toggle button handler
+            const themeToggle = document.getElementById('theme-toggle');
+            const body = document.body;
+            // Load saved theme from localStorage or default to dark
+            const savedTheme = localStorage.getItem('theme') || 'dark';
+            if (savedTheme === 'light') {
+                body.classList.add('light-theme');
+                themeToggle.textContent = '🌞';
+            } else {
+                themeToggle.textContent = '🌙';
+            }
+
+            themeToggle.addEventListener('click', () => {
+                if (body.classList.contains('light-theme')) {
+                    body.classList.remove('light-theme');
+                    themeToggle.textContent = '🌙';
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    body.classList.add('light-theme');
+                    themeToggle.textContent = '🌞';
+                    localStorage.setItem('theme', 'light');
+                }
+            });
+        });
+
+        // Загружает граф для версии
+        function loadGraph(versionId) {
+            // Save current viewBox if SVG exists
+            const svg = document.querySelector('.graph-svg');
+            let savedViewBox = null;
+            if (svg) {
+                savedViewBox = svg.getAttribute('viewBox');
+            }
+            fetch(`/api/graph/html?version=${versionId}`)
+                .then(response => response.text())
+                .then(html => {
+                    document.getElementById('graph-container').innerHTML = html;
+
+                    // Restore saved viewBox if present, else set viewBox according to container size
+                    const newSvg = document.querySelector('.graph-svg');
+                    const container = document.getElementById('graph-container');
+                    if (newSvg) {
+                        if (savedViewBox) {
+                            newSvg.setAttribute('viewBox', savedViewBox);
+                        } else if (container) {
+                            const width = container.clientWidth;
+                            const height = container.clientHeight;
+                            newSvg.setAttribute('viewBox', `-20 -0 ${width} ${height}`);
+                        }
+                    }
+
+                    // Инициализируем перетаскивание графа
+                    initGraphPan();
+
+
+                    // После загрузки графа загружаем контекст первой группы
+                    fetch(`/api/graph?version=${versionId}`)
+                        .then(response => response.json())
+                        .then(graph => {
+                            if (graph.first_group_id) {
+                                loadContext(versionId, graph.first_group_id);
+                                // Выделяем первую группу
+                                const firstGroup = document.querySelector(`[data-group-id="${graph.first_group_id}"]`);
+                                if (firstGroup) {
+                                    firstGroup.classList.add('selected');
+                                }
+                            }
+                        });
+                });
+        }
+
+        // Инициализация перетаскивания графа
+        function initGraphPan() {
+            const svg = document.querySelector('.graph-svg');
+            if (!svg) return;
+
+            let isPanning = false;
+            let startPoint = { x: 0, y: 0 };
+            let viewBox = { x: 0, y: 0, width: 0, height: 0 };
+            let hasMoved = false;
+
+            // Парсим начальный viewBox
+            const initialViewBox = svg.getAttribute('viewBox');
+            if (initialViewBox) {
+                const parts = initialViewBox.split(' ');
+                viewBox.x = parseFloat(parts[0]);
+                viewBox.y = parseFloat(parts[1]);
+                viewBox.width = parseFloat(parts[2]);
+                viewBox.height = parseFloat(parts[3]);
+
+                // Update width and height to match SVG element's size (container size)
+                const rect = svg.getBoundingClientRect();
+                viewBox.width = rect.width;
+                viewBox.height = rect.height;
+            }
+
+            // Обработчик начала перетаскивания
+            svg.addEventListener('mousedown', function (e) {
+                // Проверяем, что клик не на интерактивном элементе
+                const target = e.target;
+                if (target.classList.contains('group-container') ||
+                    target.classList.contains('block-rect') ||
+                    target.classList.contains('block-text') ||
+                    target.closest('.group-container')) {
+                    // Если клик на группе, разрешаем обычный клик
+                    hasMoved = false;
+                    return;
+                }
+
+                // Начинаем pan только если клик на пустом месте
+                if (e.button === 0) { // Левая кнопка мыши
+                    isPanning = true;
+                    hasMoved = false;
+                    startPoint.x = e.clientX;
+                    startPoint.y = e.clientY;
+                    svg.style.cursor = 'grabbing';
+                    e.preventDefault();
+                }
+            });
+
+            // Обработчик движения мыши
+            svg.addEventListener('mousemove', function (e) {
+                if (isPanning) {
+                    hasMoved = true;
+
+                    // Получаем реальные размеры SVG                   
+                    const rect = svg.getBoundingClientRect();
+                    
+                    // Используем одинаковый масштаб для обеих осей (берем минимальный)
+                    // Это обеспечивает одинаковую скорость перемещения по обеим осям
+                    const scaleX = viewBox.width / rect.width;
+                    const scaleY = viewBox.height / rect.height;
+                    const scale = Math.min(scaleX, scaleY) * 2; // Ускорение в 2 раза
+
+                    const dx = (e.clientX - startPoint.x) * scale;
+                    const dy = (e.clientY - startPoint.y) * scale;
+
+                    viewBox.x -= dx;
+                    viewBox.y -= dy;
+
+                    svg.setAttribute('viewBox',
+                        `${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`);
+
+                    startPoint.x = e.clientX;
+                    startPoint.y = e.clientY;
+                    e.preventDefault();
+                }
+            });
+
+            // Обработчик окончания перетаскивания
+            document.addEventListener('mouseup', function (e) {
+                if (isPanning) {
+                    isPanning = false;
+                    svg.style.cursor = 'grab';
+                }
+            });
+
+            // Обработчик выхода мыши за пределы SVG
+            svg.addEventListener('mouseleave', function () {
+                if (isPanning) {
+                    isPanning = false;
+                    svg.style.cursor = 'grab';
+                }
+            });
+
+            // Обработчик зумирования колесиком мыши
+            svg.addEventListener('wheel', function (e) {
+                e.preventDefault();
+
+                const rect = svg.getBoundingClientRect();
+                const mouseX = e.clientX - rect.left;
+                const mouseY = e.clientY - rect.top;
+
+                // Определяем направление зумирования
+                const zoomFactor = e.deltaY > 0 ? 1.1 : 0.9; // Увеличение при прокрутке вниз (deltaY > 0)
+                const minZoom = 0.01; // Минимальный зум
+                const maxZoom = 10;   // Максимальный зум
+
+                // Вычисляем новые размеры viewBox
+                const newWidth = viewBox.width * zoomFactor;
+                const newHeight = viewBox.height * zoomFactor;
+
+                // Проверяем ограничения зума
+                if (newWidth < 600 * minZoom || newWidth > 600 * maxZoom) {
+                    return; // Не выходим за пределы зума
+                }
+
+                // Вычисляем позицию мыши в координатах viewBox
+                const scaleX = viewBox.width / rect.width;
+                const scaleY = viewBox.height / rect.height;
+                const mouseXInViewBox = viewBox.x + mouseX * scaleX;
+                const mouseYInViewBox = viewBox.y + mouseY * scaleY;
+
+                // Обновляем размеры viewBox
+                viewBox.width = newWidth;
+                viewBox.height = newHeight;
+
+                // Корректируем позицию viewBox так, чтобы точка под курсором оставалась на месте
+                const newScaleX = viewBox.width / rect.width;
+                const newScaleY = viewBox.height / rect.height;
+                viewBox.x = mouseXInViewBox - mouseX * newScaleX;
+                viewBox.y = mouseYInViewBox - mouseY * newScaleY;
+
+                // Применяем изменения
+                svg.setAttribute('viewBox',
+                    `${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`);
+            }, { passive: false });
+
+            // Устанавливаем курсор по умолчанию
+            svg.style.cursor = 'grab';
+        }
+
+        // Загружает контекст для выбранной группы
+        function loadContext(versionId, groupId) {
+            fetch(`/api/context?version=${versionId}&group=${groupId}`)
+                .then(response => response.json())
+                .then(context => {
+                    displayContext(context);
+                });
+        }
+
+        // Отображает контекст в правой панели
+        function displayContext(context) {
+            const container = document.getElementById('context-container');
+            container.innerHTML = formatContext(context.data);
+        }
+
+        // Форматирует ключ с эффектом: всё до последней точки - серое
+        function formatKey(key) {
+            if (!key) return '';
+
+            const lastDotIndex = key.lastIndexOf('.');
+            if (lastDotIndex === -1) {
+                // Нет точек - весь ключ белый
+                return `<span class="context-key-part">${escapeHtml(key)}</span>`;
+            }
+
+            // Есть точка - разбиваем на префикс и последнюю часть
+            const prefix = key.substring(0, lastDotIndex + 1); // Включая точку
+            const lastPart = key.substring(lastDotIndex + 1);
+
+            return `<span class="context-prefix">${escapeHtml(prefix)}</span><span class="context-key-part">${escapeHtml(lastPart)}</span>`;
+        }
+
+        // Форматирует данные контекста для отображения
+        // data - массив объектов {key: string, value: string, prev_value: string}
+        function formatContext(data) {
+            if (!Array.isArray(data)) {
+                return '<p>Нет данных</p>';
+            }
+
+            let html = '<table class="context-table">';
+            // Add table header with prev_value column
+            html += '<tr><th>Ключ</th><th>Значение</th><th>Предыдущее значение</th></tr>';
+            for (const item of data) {
+                html += '<tr>';
+                html += `<td class="context-key">${formatKey(item.key || '')}</td>`;
+                html += '<td class="context-value">';
+                html += escapeHtml(String(item.value || ''));
+                html += '</td>';
+                html += '<td class="context-prev-value">';
+                html += escapeHtml(String(item.prev_value || ''));
+                html += '</td>';
+                html += '</tr>';
+            }
+            html += '</table>';
+            return html;
+        }
+
+        // Экранирует HTML для безопасности
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // Обработчик клика на группу в графе
+        window.selectGroup = function (versionId, groupId) {
+            // Убираем выделение со всех групп
+            document.querySelectorAll('.group-container').forEach(group => {
+                group.classList.remove('selected');
+            });
+
+            // Выделяем выбранную группу
+            const selectedGroup = document.querySelector(`[data-group-id="${groupId}"]`);
+            if (selectedGroup) {
+                selectedGroup.classList.add('selected');
+            }
+
+            // Загружаем контекст
+            loadContext(versionId, groupId);
+        };
+
+        // Splitter drag functionality
+        const splitter = document.getElementById('splitter');
+        const container = document.querySelector('.container');
+        const graphPanel = document.getElementById('graph-panel');
+        const contextPanel = document.getElementById('context-panel');
+
+        let isDragging = false;
+        let startX = 0;
+        let startGraphWidth = 0;
+        let startContextWidth = 0;
+
+        splitter.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            startX = e.clientX;
+            startGraphWidth = graphPanel.offsetWidth;
+            startContextWidth = contextPanel.offsetWidth;
+            document.body.style.userSelect = 'none';
+        });
+
+        document.addEventListener('mouseup', (e) => {
+            if (isDragging) {
+                // Save current graph panel width in localStorage
+                localStorage.setItem('graphPanelWidth', graphPanel.offsetWidth);
+            }
+            isDragging = false;
+            document.body.style.userSelect = '';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - startX;
+
+            const containerRect = container.getBoundingClientRect();
+            const minWidth = 100;
+            const maxWidth = containerRect.width - minWidth - splitter.offsetWidth;
+
+            let newGraphWidth = startGraphWidth + dx;
+
+            if (newGraphWidth < minWidth) newGraphWidth = minWidth;
+            if (newGraphWidth > maxWidth) newGraphWidth = maxWidth;
+
+            graphPanel.style.flex = '0 0 ' + newGraphWidth + 'px';
+            contextPanel.style.flex = '1 1 auto';
+
+        });
+
+        // On page load, restore saved graph panel width from localStorage
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedWidth = localStorage.getItem('graphPanelWidth');
+            if (savedWidth) {
+                graphPanel.style.flex = '0 0 ' + savedWidth + 'px';
+                contextPanel.style.flex = '1 1 auto';
+            }
+        });
+
+        // Tab switching logic
+        document.addEventListener('DOMContentLoaded', () => {
+            const tabButtons = document.querySelectorAll('.context-panel .tab-button');
+            const tabContents = document.querySelectorAll('.context-panel .tab-content');
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const target = button.getAttribute('data-tab');
+
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    tabContents.forEach(content => {
+                        if (content.id === 'tab-' + target) {
+                            content.style.display = 'block';
+                        } else {
+                            content.style.display = 'none';
+                        }
+                    });
+                });
+            });
+        });
+    </script>
+</body>
+
+</html>

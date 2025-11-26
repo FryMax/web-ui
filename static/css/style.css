@@ -1,0 +1,475 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    background-color: #000000;
+    color: #ffffff;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.container {
+    display: flex;
+    height: 100vh;
+    width: 100vw;
+}
+
+/* Левая панель: Версии контекста */
+.versions-panel {
+    width: 200px;
+    background-color: #1a1a1a;
+    border: 1px solid #333333;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.versions-panel h2 {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+    color: #ffffff;
+}
+
+.versions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.version-button {
+    width: 100%;
+    padding: 12px 16px;
+    background-color: #000000;
+    color: #ffffff;
+    border: 1px solid #333333;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 13px;
+    text-align: left;
+    transition: all 0.2s ease;
+}
+
+.version-button:hover {
+    background-color: #1a1a1a;
+    border-color: #ff7700;
+}
+
+.version-button.active {
+    background-color: #ff7700;
+    color: #000000;
+    border-color: #ff7700;
+    font-weight: 600;
+}
+
+/* Средняя панель: Граф */
+.graph-panel {
+    flex: 1;
+    background-color: #000000;
+    border: 1px solid #333333;
+    padding: 20px;
+    overflow: hidden;
+    position: relative;
+}
+
+.graph-panel h2 {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+    color: #ffffff;
+    position: sticky;
+    top: 0;
+    background-color: #000000;
+    z-index: 10;
+    padding-bottom: 10px;
+}
+
+.graph-container {
+    width: 100%;
+    height: calc(100vh - 100px);
+    position: relative;
+    overflow: hidden;
+}
+
+.placeholder {
+    color: #757575;
+    font-size: 14px;
+    text-align: center;
+    margin-top: 100px;
+}
+
+/* SVG граф */
+.graph-svg {
+    width: 100%;
+    height: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+    display: block;
+    background-color: rgba(160, 160, 160, 0.25);
+    border-radius: 20px;
+}
+
+.group-container {
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.group-container:hover {
+    opacity: 0.8;
+}
+
+.group-container.selected .block-rect {
+    fill: #ff7700;
+    stroke: #ff7700;
+}
+
+.block-rect {
+    fill: #ffffff;
+    stroke: #333333;
+    stroke-width: 2;
+    rx: 4;
+    transition: all 0.2s ease;
+}
+
+.block-text {
+    fill: #000000;
+    font-size: 10px;
+    font-weight: 500;
+    text-anchor: middle;
+    dominant-baseline: middle;
+}
+
+.group-container.selected .block-text {
+    fill: #000000;
+}
+
+.arrow-line {
+    stroke: #ffffff;
+    stroke-width: 1.5;
+    fill: none;
+    marker-end: url(#arrowhead);
+}
+
+
+/* Правая панель: Содержимое контекста */
+.context-panel {
+    flex: 1;
+    background-color: #000000;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.context-panel h2 {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+    color: #ffffff;
+    position: sticky;
+    top: 0;
+    background-color: #000000;
+    z-index: 10;
+    padding-bottom: 10px;
+}
+
+.context-container {
+    color: #ffffff;
+}
+
+.context-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+    line-height: 1.2;
+}
+    
+.context-table tr {
+    border-bottom: 1px solid #333333;
+}
+
+.context-table td {
+    padding: 4px 8px;
+    vertical-align: top;
+    color: #ffffff;
+    border: 1px solid #333333;
+}
+
+.context-key {
+    width: 30%;
+    min-width: 120px;
+    white-space: nowrap;
+}
+
+.context-prefix {
+    color: #969696;
+}
+
+.context-key-part {
+    color: #ffffff;
+}
+
+.context-value {
+    word-wrap: break-word;
+    word-break: break-word;
+    white-space: pre-wrap;
+}
+
+pre {
+    background-color: #1a1a1a;
+    padding: 16px;
+    border-radius: 4px;
+    overflow-x: auto;
+    font-size: 12px;
+    line-height: 1.5;
+    border: 1px solid #333333;
+}
+
+/* Top panel spanning full width */
+.top-panel {
+    height: 40px;
+    width: 100vw;
+    background-color: #1a1a1a;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    box-sizing: border-box;
+    border-bottom: 1px solid #333333;
+    user-select: none;
+}
+
+.top-panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* Theme toggle button */
+#theme-toggle {
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: background-color 0.2s ease;
+}
+
+#theme-toggle:hover {
+    background-color: #333333;
+}
+
+/* Adjust container height to accommodate top panel */
+.container {
+    height: calc(100vh - 40px);
+}
+
+/* Tabs styles for context panel */
+.context-panel .tabs {
+    display: flex;
+    border-bottom: 1px solid #ccc;
+    margin-bottom: 8px;
+}
+
+.context-panel .tab-button {
+    background: none;
+    border: none;
+    padding: 8px 16px;
+    cursor: pointer;
+    font-weight: 600;
+    color: inherit;
+    border-bottom: 2px solid transparent;
+    transition: border-color 0.2s ease;
+}
+
+.context-panel .tab-button:hover {
+    border-color: #ff6600;
+}
+
+.context-panel .tab-button.active {
+    border-color: #ff6600;
+    color: #ff6600;
+}
+
+.context-panel .tab-content {
+    display: block;
+}
+
+.log-textarea {
+    width: 100%;
+    height: 400px;
+    font-family: monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    resize: vertical;
+    background-color: #1a1a1a;
+    color: #ffffff;
+    overflow: auto;
+}
+
+/* Light theme overrides */
+body.light-theme {
+    background-color: #ffffff;
+    color: #000000;
+}
+
+/* Vertical splitter style */
+.splitter {
+    width: 6px;
+    background-color: #777;
+    cursor: col-resize;
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    height: 100%;
+}
+
+body.light-theme .top-panel {
+    background-color: #eeeeee;
+    color: #222222;
+    border-bottom: 1px solid #cccccc;
+}
+
+body.light-theme #theme-toggle {
+    color: #222222;
+}
+
+body.light-theme .versions-panel {
+    background-color: #f7f7f7;
+    border: 1px solid #cccccc;
+}
+
+body.light-theme .versions-panel h2 {
+    color: #222222;
+}
+
+body.light-theme .version-button {
+    background-color: #ffffff;
+    color: #222222;
+    border: 1px solid #cccccc;
+}
+
+body.light-theme .version-button:hover {
+    background-color: #e0e0e0;
+    border-color: #ff7700;
+}
+
+body.light-theme .version-button.active {
+    background-color: #ff7700;
+    color: #ffffff;
+    border-color: #ff7700;
+}
+
+body.light-theme .graph-panel {
+    background-color: #ffffff;
+    border: 1px solid #cccccc;
+}
+
+body.light-theme .graph-panel h2 {
+    color: #222222;
+    background-color: #ffffff;
+}
+
+body.light-theme .placeholder {
+    color: #999999;
+}
+
+body.light-theme .block-rect {
+    fill: #cccccc;
+    stroke: #999999;
+}
+
+body.light-theme .group-container.selected .block-rect {
+    fill: #ff7700;
+    stroke: #ff7700;
+}
+
+body.light-theme .block-text {
+    fill: #000000;
+}
+
+body.light-theme .group-container.selected .block-text {
+    fill: #000000;
+}
+
+body.light-theme .arrow-line {
+    stroke: #000000;
+}
+
+body.light-theme .context-panel {
+    background-color: #ffffff;
+    color: #000000;
+}
+
+body.light-theme .context-panel h2 {
+    color: #222222;
+    background-color: #ffffff;
+}
+
+body.light-theme .context-container {
+    color: #000000;
+}
+
+body.light-theme .context-table tr {
+    border-bottom: 1px solid #cccccc;
+}
+
+body.light-theme .context-table td {
+    color: #000000;
+    border: 1px solid #cccccc;
+}
+
+body.light-theme pre {
+    background-color: #eeeeee;
+    border: 1px solid #cccccc;
+    color: #000000;
+}
+
+/* Fix suffix color visibility in light theme */
+body.light-theme .context-key-part {
+    color: #000000;
+}
+
+/* Light theme override for log textarea */
+body.light-theme .log-textarea {
+    background-color: #ffffff;
+    color: #000000;
+    border: 1px solid #cccccc;
+}
+
+.log-textarea {
+    background-color: #1a1a1a;
+    color: #ffffff;
+    border: 1px solid #333333;
+    font-family: monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 10px;
+    resize: none;
+    outline: none;
+    overflow: auto;
+    height: 300px;
+}
+
+/* Light theme override for log textarea */
+body.light-theme .log-textarea {
+    background-color: #ffffff;
+    color: #000000;
+    border: 1px solid #cccccc;
+}
